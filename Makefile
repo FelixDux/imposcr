@@ -57,7 +57,7 @@ clean: clean-venv clean-cargo clean-out clean-img
 develop: $(DEVELOPDIR)/$(MARKER) $(TARGET)
 
 $(DEVELOPDIR)/$(MARKER): $(REQUIREMENTS_DEV).out
-	source $(VENV)/activate && cd imposclib && maturin develop
+	source $(VENV)/activate && cd imposclib && maturin develop --release
 
 .PHONY: npm-install
 npm-install:
