@@ -66,8 +66,10 @@ def iterate_or_respond_with_error(inputs: IterationInputs) -> IterationOutputs:
     except ValueError as error:
         respond_with_error(status_code=422, detail=str(error))
 
+# The iteration endpoints are not async, so that FastAPI runs them in worker threads and a long
+# calculation does not hold up other requests
 @app.get("/api/iteration/data")
-async def read_iteration_data(data: IterationQueryData=Depends()):
+def read_iteration_data(data: IterationQueryData=Depends()):
     if data is None:
         respond_with_error(status_code=400, detail="Form inputs not found")
 
@@ -104,7 +106,7 @@ def image_response(filename: str) -> StreamingResponse:
             )
 
 @app.get("/api/iteration/image", summary="Scatter Plot")
-async def read_iteration_plot(data: IterationQueryData=Depends()):
+def read_iteration_plot(data: IterationQueryData=Depends()):
     """ Scatter plot from iterating the impact map for a specified set of parameters """
     if data is None:
         respond_with_error(status_code=400, detail="Form inputs not found")

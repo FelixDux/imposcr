@@ -1,7 +1,8 @@
 [package]
 name = "imposclib"
 version = "0.1.0"
-edition = "2018"
+edition = "2021"
+rust-version = "1.85"
 description = "Analysis and simulation of a simple vibro-impact model developed in Rust, with a Python wrapper - principally as a learning exercise"
 readme = "./README.md"
 
@@ -9,19 +10,13 @@ readme = "./README.md"
 
 [dependencies]
 log = "0.4"
-pyo3-log = "0.4.0"
-# float_eq = "*"
+pyo3 = "0.30"
+pyo3-log = "0.13"
 
 [lib]
 crate-type = ["cdylib"]
 path = "src/lib.rs"
 
-[dependencies.pyo3]
-version = "0.14.1"
-features = ["extension-module"]
-
 [dependencies.float_eq]
 version = "0.6"
 features = ["derive"]
-
-cargo-features = ["profile-overrides"]

@@ -1,8 +1,7 @@
-# Build with the same Python version as the final image: pyo3 0.14 does not compile
-# against Python 3.12 or later, which is what the latest rust images provide
-FROM rust:1.85-bookworm AS rust
+# Keep the Rust version in step with rust-toolchain.toml
+FROM rust:1.85.1-bookworm AS rust
 
-FROM python:3.9-bookworm
+FROM python:3.13-bookworm
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH

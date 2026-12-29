@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from adapters import iterate_impacts, parameter_info, validate_iter_inputs, IterationInputs, IterationOutputs
 
@@ -25,10 +27,9 @@ def test_parameter_info_not_valid(input):
     assert parameter_info(input) is None
 
 @pytest.mark.parametrize(('category', 'expected'), [
-    ("symbols", [{"Parameter":"offset","Property":"σ"},
-    
-    {"Parameter":"phi","Property":"φ"}, 
-    {"Parameter":"frequency","Property":"ω"}]),
+    ("symbols", [{"Parameter":"frequency","Property":"ω"},
+    {"Parameter":"offset","Property":"σ"},
+    {"Parameter":"phi","Property":"φ"}]),
     ("groups", [{"Parameter":"frequency","Property":"System parameters"},
     {"Parameter":"offset","Property":"System parameters"},
     {"Parameter":"r","Property":"System parameters"},
@@ -48,11 +49,7 @@ def test_parameter_info_valid(category, expected):
 
         properties = info["Properties"]
         
-        for element in expected:
-            assert element in properties
-
-        for element in properties:
-            assert element in expected
+        assert properties == expected
 
 def iteration_inputs(**overrides):
     inputs = {'frequency': 2.8, 'offset': 0.0, 'r': 0.8, 'max_periods': 100,
@@ -78,3 +75,31 @@ def test_iteration_outputs_indexing():
 def test_empty_iteration_outputs_indexing(index):
     with pytest.raises(IndexError):
         IterationOutputs()[index]
+
+def test_iterate_impacts_does_not_block_other_threads():
+    ticks = 0
+    finished = threading.Event()
+
+    def tick():
+        nonlocal ticks
+        while not finished.wait(0.001):
+            ticks += 1
+
+    thread = threading.Thread(target=tick)
+    thread.start()
+
+    try:
+        ticks_before = ticks
+        iterate_impacts(iteration_inputs(num_iterations=200000))
+        ticks_during = ticks - ticks_before
+    finally:
+        finished.set()
+        thread.join()
+
+    assert ticks_during > 5
+
+@pytest.mark.parametrize(('offset', 'expected'), [(0.0, False), (0.5, True)])
+def test_long_excursions(offset, expected):
+    outputs = iterate_impacts(iteration_inputs(offset=offset, num_iterations=5000))
+
+    assert outputs.long_excursions() == expected

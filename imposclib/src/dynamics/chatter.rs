@@ -1,13 +1,11 @@
-use super::parameters::Parameters as Parameters;
-use super::model_types::Time as Time;
-use super::model_types::Velocity as Velocity;
-use super::impact::Impact as Impact;
-use super::sticking::Sticking as Sticking;
-
+use super::impact::Impact;
+use super::model_types::{Time, Velocity};
+use super::parameters::Parameters;
+use super::sticking::Sticking;
 
 pub struct ChatterResult {
-	is_chatter: bool,
-	accumulation_impact: Impact
+    is_chatter: bool,
+    accumulation_impact: Impact,
 }
 
 impl ChatterResult {
@@ -21,42 +19,44 @@ impl ChatterResult {
 }
 
 pub struct ChatterChecker {
-	
-	// Detects and numerically approximates 'Chatter', which is when an infinite sequence of impact.Impacts accumulates 
-	// in a finite time on a 'sticking' impact. It is the analogue in this system to a real-world situation in 
-	// which the mass judders against the stop. To handle it numerically it is necessary to detect when it is 
-	// happening and then extrapolate forward to the accumulation point.
-		
-		velocity_threshold: Velocity,
-		count_threshold: u32,
-		sticking: Sticking,
-        parameters: Parameters,
-		can_chatter: bool,
-		impact_count: u32
+    // Detects and numerically approximates 'Chatter', which is when an infinite sequence of impact.Impacts accumulates
+    // in a finite time on a 'sticking' impact. It is the analogue in this system to a real-world situation in
+    // which the mass judders against the stop. To handle it numerically it is necessary to detect when it is
+    // happening and then extrapolate forward to the accumulation point.
+    velocity_threshold: Velocity,
+    count_threshold: u32,
+    sticking: Sticking,
+    parameters: Parameters,
+    can_chatter: bool,
+    impact_count: u32,
 }
 
 impl ChatterChecker {
-    pub fn new(parameters: Parameters, velocity_threshold: Velocity, count_threshold: u32) -> ChatterChecker {
-
-        let can_chatter = parameters.coefficient_of_restitution() < 1.0 && parameters.coefficient_of_restitution() >=0.0;
+    pub fn new(
+        parameters: Parameters,
+        velocity_threshold: Velocity,
+        count_threshold: u32,
+    ) -> ChatterChecker {
+        let can_chatter = parameters.coefficient_of_restitution() < 1.0
+            && parameters.coefficient_of_restitution() >= 0.0;
 
         ChatterChecker {
-                velocity_threshold: velocity_threshold,
-                count_threshold: count_threshold,
-                impact_count: 0,
-                can_chatter: can_chatter,
-                sticking: Sticking::new(parameters),
-                parameters: parameters
-            }
+            velocity_threshold,
+            count_threshold,
+            impact_count: 0,
+            can_chatter,
+            sticking: Sticking::new(parameters),
+            parameters,
+        }
     }
 
     fn accumulation_time(&self, impact: Impact) -> Time {
-
         // Close to the obstacle the acceleration towards it is approximately constant, so each flight
         // lasts 2rv/acceleration and successive flight times form a geometric series with ratio r.
         if self.can_chatter {
             let r = self.parameters.coefficient_of_restitution();
-            let acceleration = (impact.time() * self.parameters.forcing_frequency()).cos() - self.parameters.obstacle_offset();
+            let acceleration = (impact.time() * self.parameters.forcing_frequency()).cos()
+                - self.parameters.obstacle_offset();
 
             // Without acceleration towards the obstacle the impacts do not accumulate
             if acceleration > 0.0 {
@@ -75,31 +75,37 @@ impl ChatterChecker {
                 let new_time = self.accumulation_time(impact);
 
                 if self.sticking.time_sticks(new_time) {
-                    return ChatterResult{is_chatter: true, accumulation_impact: self.sticking.generate(new_time)};
+                    return ChatterResult {
+                        is_chatter: true,
+                        accumulation_impact: self.sticking.generate(new_time),
+                    };
                 }
             }
         } else {
             // Only consecutive low-velocity impacts count towards chatter
             self.impact_count = 0;
         }
-        
-        ChatterResult{is_chatter: false, accumulation_impact: impact}
+
+        ChatterResult {
+            is_chatter: false,
+            accumulation_impact: impact,
+        }
     }
 
     pub fn default(parameters: Parameters) -> ChatterChecker {
         ChatterChecker::new(parameters, 0.05, 10)
     }
 
-    pub fn sticking(&self) -> & Sticking {
+    pub fn sticking(&self) -> &Sticking {
         &self.sticking
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::impact::ImpactGenerator;
     use super::super::motion::MotionBetweenImpacts;
+    use super::*;
 
     #[test]
     fn test_accumulation_time_matches_iterated_impacts() {

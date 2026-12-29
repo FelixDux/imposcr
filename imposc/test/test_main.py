@@ -69,3 +69,13 @@ def test_resonant_frequency_is_a_client_error(endpoint):
 
     assert actual_status == 422
     assert "resonant" in json["detail"]
+
+def test_get_iteration_image(tmp_path, monkeypatch):
+    # The image is written to the current directory
+    monkeypatch.chdir(tmp_path)
+
+    response = client.get("/api/iteration/image", params={"num_iterations": 10})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content.startswith(b"\x89PNG")
