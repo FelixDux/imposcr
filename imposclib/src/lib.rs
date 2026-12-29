@@ -286,10 +286,10 @@ impl From<&IterationResult> for IterationOutputs {
 }
 
 #[pyfunction]
-fn iterate(inputs: &IterationInputs) -> PyResult<IterationOutputs> {
-    let result = inputs.iterate().map_err(parameter_errors_to_py)?;
-
-    Ok(IterationOutputs::from(&result))
+fn iterate(py: Python<'_>, inputs: &IterationInputs) -> PyResult<IterationOutputs> {
+    // The calculation does not use any Python objects, so let other Python threads run
+    py.detach(|| inputs.iterate().map(|result| IterationOutputs::from(&result)))
+        .map_err(parameter_errors_to_py)
 }
 
 fn parameter_errors_to_py(errors: Vec<ParameterError>) -> PyErr {

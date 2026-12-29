@@ -1,7 +1,11 @@
 from time import time_ns
 from typing import List, Tuple, Union
 from pathlib import Path
-from matplotlib import pyplot as plt
+from threading import Lock
+from matplotlib.figure import Figure
+
+# Matplotlib is not thread-safe
+plot_lock = Lock()
 
 def unique_file_name(extension: str) -> str:
     """ Returns a unique file name with the specified `extension` """
@@ -15,8 +19,11 @@ def scatter_plot(data):
     x, y = zip(*map(lambda impact: (impact.phase(), impact.velocity()), data))
 
     file_name = unique_file_name("png")
-    plt.plot(x, y, linestyle='', marker='.', markersize=1, mec='black', mfc='black')
-    plt.savefig(file_name)
-    plt.close()
+
+    with plot_lock:
+        # Avoid pyplot, which keeps global state and can need the main thread
+        figure = Figure()
+        figure.subplots().plot(x, y, linestyle='', marker='.', markersize=1, mec='black', mfc='black')
+        figure.savefig(file_name)
 
     return file_name

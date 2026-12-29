@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from adapters import iterate_impacts, parameter_info, validate_iter_inputs, IterationInputs, IterationOutputs
 
@@ -78,3 +80,25 @@ def test_iteration_outputs_indexing():
 def test_empty_iteration_outputs_indexing(index):
     with pytest.raises(IndexError):
         IterationOutputs()[index]
+
+def test_iterate_impacts_does_not_block_other_threads():
+    ticks = 0
+    finished = threading.Event()
+
+    def tick():
+        nonlocal ticks
+        while not finished.wait(0.001):
+            ticks += 1
+
+    thread = threading.Thread(target=tick)
+    thread.start()
+
+    try:
+        ticks_before = ticks
+        iterate_impacts(iteration_inputs(num_iterations=200000))
+        ticks_during = ticks - ticks_before
+    finally:
+        finished.set()
+        thread.join()
+
+    assert ticks_during > 5
