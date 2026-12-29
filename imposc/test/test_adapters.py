@@ -102,3 +102,9 @@ def test_iterate_impacts_does_not_block_other_threads():
         thread.join()
 
     assert ticks_during > 5
+
+@pytest.mark.parametrize(('offset', 'expected'), [(0.0, False), (0.5, True)])
+def test_long_excursions(offset, expected):
+    outputs = iterate_impacts(iteration_inputs(offset=offset, num_iterations=5000))
+
+    assert outputs.long_excursions() == expected

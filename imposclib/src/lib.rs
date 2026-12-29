@@ -274,6 +274,12 @@ impl IterationOutputs {
             .map(|&impact| PyImpact::from(impact))
             .ok_or_else(|| PyIndexError::new_err("Invalid index"))
     }
+
+    /// Whether the search for an impact was abandoned at any point because it exceeded the
+    /// maximum number of forcing periods
+    fn long_excursions(&self) -> bool {
+        self.long_excursions
+    }
 }
 
 impl From<&IterationResult> for IterationOutputs {
