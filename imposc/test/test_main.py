@@ -5,14 +5,9 @@ from main import app
 
 client = TestClient(app)
 
-def get_response_for_test(path):
-    response = client.get(path)
+def get_response_for_test(path, params=None):
+    response = client.get(path, params=params)
     
-    return response.json(), response.status_code
-
-def post_response_for_test(path, input_json):
-    response = client.post(path, json=input_json)
-
     return response.json(), response.status_code
 
 def test_read_main():
@@ -56,14 +51,21 @@ def test_read_parameter_info_bad_path(category, status, response_json):
     assert json == response_json
 
 def test_get_impact_iteration():
-    input_json = {"frequency": 2.0,
+    params = {"frequency": 2.0,
     "offset": 0.0,
     "r": 0.8,
     "max_periods": 100,
     "phi": 0.0,
     "v": 0.0,
     "num_iterations": 2}
-    json, actual_status = post_response_for_test(f"/api/iteration/data", input_json)
+    json, actual_status = get_response_for_test("/api/iteration/data", params)
     assert actual_status == 200, f"{json}"
     assert json
     # assert len(json) == 2
+
+@pytest.mark.parametrize('endpoint', ["data", "image"])
+def test_resonant_frequency_is_a_client_error(endpoint):
+    json, actual_status = get_response_for_test(f"/api/iteration/{endpoint}?frequency=1")
+
+    assert actual_status == 422
+    assert "resonant" in json["detail"]

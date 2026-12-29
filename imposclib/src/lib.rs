@@ -4,11 +4,12 @@
 
 use log::debug;
 
+use pyo3::exceptions::{PyIndexError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::{PyIterProtocol, PyMappingProtocol, PySequenceProtocol};
 use pyo3::types::{PyDict, IntoPyDict};
 
-use std::convert::From;
+use std::convert::{From, TryFrom};
 
 use std::collections::HashMap;
 
@@ -422,14 +423,6 @@ impl From<&IterationResult> for IterationOutputs {
     }
 }
 
-fn make_idx_usable (idx: isize, size: usize) -> usize {
-    if idx < 0 {
-        return make_idx_usable(idx + size as isize, size)
-    }
-
-    idx as usize
-}
-
 #[pyproto]
 impl PySequenceProtocol for IterationOutputs {
     fn __len__(&self) -> PyResult<usize> {
@@ -437,17 +430,12 @@ impl PySequenceProtocol for IterationOutputs {
     }
 
     fn __getitem__(&self, idx: isize) -> PyResult<PyImpact> {
-
-        let usable_idx = |idx: isize| -> usize {make_idx_usable(idx, self.impacts.len())};
-
-        let idx_to_use = usable_idx(idx);
-
-        if idx_to_use >= self.impacts.len() {
-            use pyo3::exceptions::*;
-            return Err(PyIndexError::new_err("Invalid index"));
-        }
-
-        Ok(PyImpact::from(self.impacts[idx_to_use]))
+        // Python has already added the length to a negative index, so one which is
+        // still negative is out of range
+        usize::try_from(idx).ok()
+            .and_then(|idx| self.impacts.get(idx))
+            .map(|&impact| PyImpact::from(impact))
+            .ok_or_else(|| PyIndexError::new_err("Invalid index"))
     }
 }
 
@@ -476,10 +464,16 @@ impl PyIterProtocol for PyIterationOutputsIter {
 
 
 #[pyfunction]
-fn iterate(inputs: IterationInputs) -> IterationOutputs {
-    let result = inputs.iterate().unwrap();
+fn iterate(inputs: IterationInputs) -> PyResult<IterationOutputs> {
+    let result = inputs.iterate().map_err(parameter_errors_to_py)?;
 
-    IterationOutputs::from(&result)
+    Ok(IterationOutputs::from(&result))
+}
+
+fn parameter_errors_to_py(errors: Vec<ParameterError>) -> PyErr {
+    let messages: Vec<String> = errors.iter().map(|error| error.to_string()).collect();
+
+    PyValueError::new_err(messages.join("; "))
 }
 
 #[pyfunction]
@@ -490,7 +484,6 @@ fn validate(inputs: IterationInputs) -> IterationInputs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::convert::TryFrom;
 
     #[test]
     fn can_access_parameter_properties() {
@@ -511,7 +504,7 @@ mod tests {
             num_iterations: 1000
         };
         
-        let result = iterate(inputs);
+        let result = IterationOutputs::from(&inputs.iterate().unwrap());
 
         let n = u32::try_from(result.impacts.len()).unwrap();
 
