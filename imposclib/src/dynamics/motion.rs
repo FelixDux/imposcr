@@ -1,15 +1,11 @@
 //
 // Time evolution of the system from one impact to the next
 //
-use super::parameters::Parameters as Parameters;
-use super::forcing_phase::PhaseConverter as PhaseConverter;
-use super::model_types::Time as Time;
-use super::model_types::Distance as Distance;
-use super::model_types::Velocity as Velocity;
-use super::model_types::Coefficient as Coefficient;
-use super::impact::Impact as Impact;
-use super::sticking::Sticking as Sticking;
-use super::impact::ImpactGenerator as ImpactGenerator;
+use super::forcing_phase::PhaseConverter;
+use super::impact::{Impact, ImpactGenerator};
+use super::model_types::{Coefficient, Distance, Time, Velocity};
+use super::parameters::Parameters;
+use super::sticking::Sticking;
 
 #[derive(Debug, Copy, Clone)]
 pub struct StateOfMotion {
@@ -46,7 +42,7 @@ pub struct LongExcursionChecker {
 
 impl LongExcursionChecker {
     fn new(maximum_periods: u32, converter: PhaseConverter, from_time: Time) -> LongExcursionChecker {
-        LongExcursionChecker{period: converter.period(), from_time: from_time, maximum_periods: maximum_periods}
+        LongExcursionChecker{period: converter.period(), from_time, maximum_periods}
     }
 
     pub fn check(&self, time: Time) -> bool {
@@ -70,11 +66,11 @@ impl MotionAtTime {
         
         let sin_coefficient = -(parameters.coefficient_of_restitution() * impact.velocity()) + parameters.forcing_frequency() * parameters.gamma() * (parameters.forcing_frequency()*impact.time()).sin();
 
-        return MotionAtTime{
-            parameters: parameters, 
+        MotionAtTime{
+            parameters, 
             impact_time: impact.time(), 
-            cos_coefficient: cos_coefficient, 
-            sin_coefficient: sin_coefficient, 
+            cos_coefficient, 
+            sin_coefficient, 
             long_excursion_checker: LongExcursionChecker::new(parameters.maximum_periods(), parameters.converter(), impact.time())}
     }
 
@@ -84,7 +80,7 @@ impl MotionAtTime {
         let cos_lambda = lambda.cos();
         let sin_lambda = lambda.sin();
 
-        StateOfMotion{time: time,
+        StateOfMotion{time,
             displacement: self.cos_coefficient * cos_lambda + self.sin_coefficient * sin_lambda + 
                 self.parameters.gamma() * (time * self.parameters.forcing_frequency()).cos(),
             velocity: self.sin_coefficient * cos_lambda - self.cos_coefficient * sin_lambda - 
@@ -103,7 +99,7 @@ pub struct MotionGenerator {
 
 impl MotionGenerator {
     fn new(parameters: Parameters) -> MotionGenerator {
-        MotionGenerator{parameters: parameters}
+        MotionGenerator{parameters}
     }
 
     pub fn generate(&self, impact: Impact) -> MotionAtTime {
@@ -123,11 +119,11 @@ pub struct SearchParameters {
 
 impl SearchParameters {
     fn new(initial_step_size: Time, minimum_step_size: Time) -> SearchParameters {
-        SearchParameters{initial_step_size: initial_step_size, minimum_step_size: minimum_step_size}
+        SearchParameters{initial_step_size, minimum_step_size}
     }
 
     pub fn default() -> SearchParameters {
-        return SearchParameters{initial_step_size: 0.1, minimum_step_size: 0.000001}
+        SearchParameters{initial_step_size: 0.1, minimum_step_size: 0.000001}
     }
 }
 
@@ -150,7 +146,7 @@ impl MotionBetweenImpacts {
 
         MotionBetweenImpacts{motion_generator: MotionGenerator::new(parameters), 
             impact_generator: ImpactGenerator::new(parameters.converter()),
-            sticking: sticking, search: SearchParameters::default(), 
+            sticking, search: SearchParameters::default(), 
             offset: parameters.obstacle_offset()}
     }
 
@@ -160,7 +156,7 @@ impl MotionBetweenImpacts {
 
     pub fn next_impact(&self, impact: Impact) -> NextImpactResult {
 
-        let mut result = NextImpactResult::new(&self, impact);
+        let mut result = NextImpactResult::new(self, impact);
 
         // NextImpactResult accounts for sticking in the initial impact
         let initial_state = result.last();
@@ -251,7 +247,7 @@ impl NextImpactResult {
         NextImpactResult{motion: trajectory, found_impact: false}
     }
 
-    pub fn grow(&mut self, state: StateOfMotion) -> () {
+    pub fn grow(&mut self, state: StateOfMotion) {
         self.motion.push(state);
     }
 

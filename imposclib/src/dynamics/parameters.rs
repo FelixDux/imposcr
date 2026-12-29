@@ -1,8 +1,5 @@
-use super::model_types::Frequency as Frequency;
-use super::model_types::Distance as Distance;
-use super::model_types::Coefficient as Coefficient;
-use super::model_types::ParameterError as ParameterError;
-use super::forcing_phase::PhaseConverter as PhaseConverter;
+use super::forcing_phase::PhaseConverter;
+use super::model_types::{Coefficient, Distance, Frequency, ParameterError};
 
 #[derive(Debug, Copy, Clone)]
 pub struct Parameters {
@@ -20,12 +17,12 @@ impl Parameters {
 
         let converter_result = PhaseConverter::new(frequency);
 
-        if !converter_result.is_ok() {
-            error_list.push(converter_result.unwrap_err());
+        if let Err(error) = converter_result {
+            error_list.push(error);
         }
 
         if frequency == 1.0 {
-            error_list.push(ParameterError::ResonantForcingFrequency{frequency: frequency});
+            error_list.push(ParameterError::ResonantForcingFrequency{frequency});
         }
 
         if 1.0 < r {
@@ -40,7 +37,7 @@ impl Parameters {
             error_list.push(ParameterError::ZeroMaximumPeriods);
         }
 
-        if error_list.len() > 0 {
+        if !error_list.is_empty() {
             return Err(error_list);
         }
 

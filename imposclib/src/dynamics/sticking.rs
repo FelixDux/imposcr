@@ -1,9 +1,7 @@
-use super::parameters::Parameters as Parameters;
-use super::forcing_phase::PhaseConverter as PhaseConverter;
-use super::model_types::Phase as Phase;
-use super::model_types::Time as Time;
-use super::impact::Impact as Impact;
-use super::impact::ImpactGenerator as ImpactGenerator;
+use super::forcing_phase::PhaseConverter;
+use super::impact::{Impact, ImpactGenerator};
+use super::model_types::{Phase, Time};
+use super::parameters::Parameters;
 
 pub struct ReleaseImpact {
 	new_impact: bool,
@@ -70,7 +68,7 @@ impl Sticking {
             }
         }
 
-        Sticking{phase_in: phase_in, phase_out: phase_out, converter: converter, generator: ImpactGenerator::new(converter)}
+        Sticking{phase_in, phase_out, converter, generator: ImpactGenerator::new(converter)}
     }
 
     pub fn never(&self) -> bool {
@@ -78,7 +76,7 @@ impl Sticking {
     }
 
     pub fn always(&self) -> bool {
-    	return self.phase_in == 1.0 && self.phase_out == 0.0
+    	self.phase_in == 1.0 && self.phase_out == 0.0
     }
 
     pub fn phase_sticks(&self, phase: Phase) -> bool {
@@ -98,15 +96,15 @@ impl Sticking {
     }
 
     pub fn release_time(&self, time: Time) -> Time {
-    	return self.converter.forward_to_phase(time, self.phase_out)
+    	self.converter.forward_to_phase(time, self.phase_out)
     }
 
     pub fn check_impact(&self, impact: Impact) -> ReleaseImpact {
 
     	if impact.velocity() == 0.0 && self.phase_sticks(impact.phase()) && !self.always() {
-    		return ReleaseImpact{new_impact: true, impact: self.generator.generate(self.release_time(impact.time()), 0.0)}
+    		ReleaseImpact{new_impact: true, impact: self.generator.generate(self.release_time(impact.time()), 0.0)}
     	} else {
-    		return ReleaseImpact{new_impact: false, impact: impact}
+    		ReleaseImpact{new_impact: false, impact}
     	}
     }
 
@@ -121,12 +119,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_sticking_region() -> () {
-        let frequencies = vec![2.8, 3.7, 4.0, 4.85];
+    fn test_sticking_region() {
+        let frequencies = [2.8, 3.7, 4.0, 4.85];
     
         let r = 0.8;
     
-        let offsets = vec![0.0, -0.1];
+        let offsets = [0.0, -0.1];
     
         for frequency in frequencies.iter() {
             for offset in offsets.iter() {

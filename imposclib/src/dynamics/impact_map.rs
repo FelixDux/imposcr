@@ -1,13 +1,9 @@
-use super::impact::Impact;
-use super::motion::MotionBetweenImpacts as MotionBetweenImpacts;
-use super::chatter::ChatterChecker as ChatterChecker;
-use super::model_types::Time as Time;
-use super::model_types::Phase as Phase;
-use super::model_types::Velocity as Velocity;
-use super::model_types::Coefficient as Coefficient;
-use super::impact::ImpactGenerator as ImpactGenerator;
-use super::parameters::Parameters as Parameters;
-use super::forcing_phase::PhaseConverter as PhaseConverter;
+use super::chatter::ChatterChecker;
+use super::forcing_phase::PhaseConverter;
+use super::impact::{Impact, ImpactGenerator};
+use super::model_types::{Coefficient, Phase, Time, Velocity};
+use super::motion::MotionBetweenImpacts;
+use super::parameters::Parameters;
 use log::debug;
 
 pub struct IterationResult 
@@ -60,7 +56,7 @@ impl ImpactMap {
     pub fn new(parameters: Parameters) -> ImpactMap {
         let motion = MotionBetweenImpacts::new(parameters);
 
-        ImpactMap{motion: motion, chatter_checker: ChatterChecker::default(parameters), 
+        ImpactMap{motion, chatter_checker: ChatterChecker::default(parameters), 
         generator: ImpactGenerator::new(parameters.converter()), 
         coefficient_of_restitution: parameters.coefficient_of_restitution()}
     }
@@ -105,7 +101,7 @@ impl ImpactMap {
             }
         }
 
-        IterationResult{long_excursions: long_excursions, impacts: trajectory}
+        IterationResult{long_excursions, impacts: trajectory}
     }
 
     // Convenient overload
@@ -115,7 +111,7 @@ impl ImpactMap {
     }
 
     pub fn converter(&self) -> PhaseConverter {
-        return self.motion.generator().parameters().converter()
+        self.motion.generator().parameters().converter()
     }
 
     // Generate a singularity set

@@ -1,8 +1,5 @@
 use std::f64::consts::PI;
-use super::model_types::Time as Time;
-use super::model_types::Phase as Phase;
-use super::model_types::Frequency as Frequency;
-use super::model_types::ParameterError as ParameterError;
+use super::model_types::{Frequency, ParameterError, Phase, Time};
 
 /// For a given forcing period, converts between simulation time, normalised forcing phase and
 /// number of periods into a simulation.
@@ -28,7 +25,7 @@ impl PhaseConverter {
         if frequency == 0.0 {
             Err(ParameterError::ZeroForcingFrequency)
         } else if frequency < 0.0 {
-            Err(ParameterError::NegativeForcingFrequency{frequency: frequency})
+            Err(ParameterError::NegativeForcingFrequency{frequency})
         } else {
             Ok(PhaseConverter{ period: PI * 2.0f64/ frequency})
         }

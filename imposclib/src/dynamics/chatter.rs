@@ -1,8 +1,7 @@
-use super::parameters::Parameters as Parameters;
-use super::model_types::Time as Time;
-use super::model_types::Velocity as Velocity;
-use super::impact::Impact as Impact;
-use super::sticking::Sticking as Sticking;
+use super::impact::Impact;
+use super::model_types::{Time, Velocity};
+use super::parameters::Parameters;
+use super::sticking::Sticking;
 
 
 pub struct ChatterResult {
@@ -41,12 +40,12 @@ impl ChatterChecker {
         let can_chatter = parameters.coefficient_of_restitution() < 1.0 && parameters.coefficient_of_restitution() >=0.0;
 
         ChatterChecker {
-                velocity_threshold: velocity_threshold,
-                count_threshold: count_threshold,
+                velocity_threshold,
+                count_threshold,
                 impact_count: 0,
-                can_chatter: can_chatter,
+                can_chatter,
                 sticking: Sticking::new(parameters),
-                parameters: parameters
+                parameters
             }
     }
 

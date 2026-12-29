@@ -1,10 +1,6 @@
-use super::forcing_phase::PhaseConverter as PhaseConverter;
-use super::model_types::Time as Time;
-use super::model_types::Phase as Phase;
-use super::model_types::Velocity as Velocity;
-use super::model_types::Coefficient as Coefficient;
+use super::forcing_phase::PhaseConverter;
+use super::model_types::{Coefficient, Phase, Time, Velocity};
 use float_eq::FloatEq;
-use std::fmt::Display;
 
 /// Each impact is uniquely specified by two parameters:
 /// The `phase` (`time` modulo and scaled by the forcing period) at
@@ -52,7 +48,7 @@ pub struct ImpactGenerator {
 impl ImpactGenerator
 {
 	pub fn new(converter: PhaseConverter) -> ImpactGenerator {
-		ImpactGenerator{converter: converter}
+		ImpactGenerator{converter}
 	}
 
 	pub fn generate(&self, impact_time: Time, impact_velocity: Velocity) -> Impact  {
@@ -137,14 +133,14 @@ mod tests {
     use super::*;
 
 	#[test]
-	fn default_impact_comparison() -> () {
+	fn default_impact_comparison() {
 		let converter = PhaseConverter::new(2.0).unwrap();
 
-		let generator = ImpactGenerator{converter: converter};
+		let generator = ImpactGenerator{converter};
 
 		let comparer = default_impact_comparer();
 
-		let check_equal = |x: Impact, y: Impact, expected: bool| -> () {
+		let check_equal = |x: Impact, y: Impact, expected: bool| {
 			assert_eq!(comparer(x, y), expected)
 		};
 
@@ -164,7 +160,7 @@ mod tests {
 	fn test_impact_dual() {
 		let converter = PhaseConverter::new(2.0).unwrap();
 
-		let generator = ImpactGenerator{converter: converter};
+		let generator = ImpactGenerator{converter};
 
 		let impact = generator.generate(0.3, 1.2);
 
@@ -174,7 +170,7 @@ mod tests {
 		}
 
 		impl Test {
-			fn run(&self, impact: Impact) -> () {
+			fn run(&self, impact: Impact) {
 				let dual = impact.dual_impact(self.r);
 
 				assert_eq!(dual.phase(), 1.0 - impact.phase());
@@ -182,8 +178,7 @@ mod tests {
 			}
 		}
 
-		let tests = vec![
-		Test{r: 0.8, expected_v: impact.velocity()/0.8},
+		let tests = [Test{r: 0.8, expected_v: impact.velocity()/0.8},
 		Test{r: 0.0, expected_v: 0.0}];
 
 		for test in tests.iter() {

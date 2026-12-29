@@ -106,13 +106,10 @@ impl From<&[(&str, &str)]> for ParameterProperties {
     }
 }
 
-use crate::dynamics::parameters::Parameters as Parameters;
-use crate::dynamics::model_types::ParameterError as ParameterError;
-use crate::dynamics::model_types::Phase as Phase;
-use crate::dynamics::model_types::Velocity as Velocity;
-use crate::dynamics::impact::SimpleImpact as SimpleImpact;
-use crate::dynamics::impact_map::IterationResult as IterationResult;
-use crate::dynamics::impact_map::ImpactMap as ImpactMap;
+use crate::dynamics::impact::SimpleImpact;
+use crate::dynamics::impact_map::{ImpactMap, IterationResult};
+use crate::dynamics::model_types::{ParameterError, Phase, Velocity};
+use crate::dynamics::parameters::Parameters;
 
 #[pyclass]
 #[derive(Clone, Default, Debug, Copy)]
