@@ -205,6 +205,14 @@ impl MotionBetweenImpacts {
             }
         }
 
+        // If the flight is too short for the search to resolve, the last state is still rebounding.
+        // An impact cannot have negative velocity, so treat the mass as having come to rest.
+        let last_state = result.last();
+
+        if last_state.velocity < 0.0 {
+            result.grow(StateOfMotion{velocity: 0.0, ..last_state});
+        }
+
         result.found_impact = true;
 
         result

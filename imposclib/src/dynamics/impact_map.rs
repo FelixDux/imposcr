@@ -163,7 +163,7 @@ mod tests {
     // }
 
     #[test]
-    fn test_impact_times_never_decrease() {
+    fn test_impacts_are_in_order_with_non_negative_velocity() {
         for i in 0..20 {
             for j in 0..10 {
                 for k in 0..5 {
@@ -177,6 +177,12 @@ mod tests {
                     for pair in result.trajectory().windows(2) {
                         assert!(pair[1].time() >= pair[0].time(),
                             "frequency={} offset={} r={}: {:?} -> {:?}", frequency, offset, r, pair[0], pair[1]);
+                    }
+
+                    // A long excursion ends in mid-flight, where the velocity can have either sign
+                    if !result.has_long_excursions() {
+                        assert!(result.trajectory().iter().all(|impact| impact.velocity() >= 0.0),
+                            "negative velocity for frequency={} offset={} r={}", frequency, offset, r);
                     }
                 }
             }

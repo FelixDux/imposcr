@@ -78,6 +78,9 @@ impl ChatterChecker {
                     return ChatterResult{is_chatter: true, accumulation_impact: self.sticking.generate(new_time)};
                 }
             }
+        } else {
+            // Only consecutive low-velocity impacts count towards chatter
+            self.impact_count = 0;
         }
         
         ChatterResult{is_chatter: false, accumulation_impact: impact}
@@ -117,5 +120,22 @@ mod tests {
 
             assert!((accumulation_time - impact.time()).abs() < 1e-3);
         }
+    }
+
+    #[test]
+    fn test_only_consecutive_slow_impacts_are_chatter() {
+        let parameters = Parameters::new(2.8, 0.0, 0.8, 100).unwrap();
+        let generator = ImpactGenerator::new(parameters.converter());
+        let slow = generator.generate(0.02, 0.01);
+        let fast = generator.generate(0.02, 1.0);
+
+        let mut checker = ChatterChecker::new(parameters, 0.05, 2);
+
+        assert!(!checker.check(slow).is_chatter());
+        assert!(!checker.check(slow).is_chatter());
+        assert!(!checker.check(fast).is_chatter());
+        assert!(!checker.check(slow).is_chatter());
+        assert!(!checker.check(slow).is_chatter());
+        assert!(checker.check(slow).is_chatter());
     }
 }
