@@ -67,7 +67,7 @@ npm-install:
 cargo-test:
 	cd imposclib && RUST_LOG=debug cargo test
 
-pytest: develop $(REQUIREMENTS).out
+pytest: develop $(REQUIREMENTS_DEV).out
 	$(VENV)/python -m pip install pytest pytest-cov
 	cd imposc && $(VENV)/python -m pytest
 
