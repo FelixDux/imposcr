@@ -27,10 +27,9 @@ def test_parameter_info_not_valid(input):
     assert parameter_info(input) is None
 
 @pytest.mark.parametrize(('category', 'expected'), [
-    ("symbols", [{"Parameter":"offset","Property":"σ"},
-    
-    {"Parameter":"phi","Property":"φ"}, 
-    {"Parameter":"frequency","Property":"ω"}]),
+    ("symbols", [{"Parameter":"frequency","Property":"ω"},
+    {"Parameter":"offset","Property":"σ"},
+    {"Parameter":"phi","Property":"φ"}]),
     ("groups", [{"Parameter":"frequency","Property":"System parameters"},
     {"Parameter":"offset","Property":"System parameters"},
     {"Parameter":"r","Property":"System parameters"},
@@ -50,11 +49,7 @@ def test_parameter_info_valid(category, expected):
 
         properties = info["Properties"]
         
-        for element in expected:
-            assert element in properties
-
-        for element in properties:
-            assert element in expected
+        assert properties == expected
 
 def iteration_inputs(**overrides):
     inputs = {'frequency': 2.8, 'offset': 0.0, 'r': 0.8, 'max_periods': 100,

@@ -7,8 +7,6 @@ use pyo3::exceptions::{PyIndexError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyIterator, PyList};
 
-use std::collections::HashMap;
-
 mod dynamics;
 
 #[pymodule]
@@ -32,17 +30,17 @@ fn imposclib(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[pyfunction]
 fn app_info() -> ParameterProperties {
-    ParameterProperties::from(vec![("title", "Impact Oscillator"),("version", env!("CARGO_PKG_VERSION")), ("description", env!("CARGO_PKG_DESCRIPTION"))])
+    ParameterProperties::from(&[("title", "Impact Oscillator"),("version", env!("CARGO_PKG_VERSION")), ("description", env!("CARGO_PKG_DESCRIPTION"))][..])
 }
 
 #[pyfunction]
 fn symbol_properties() -> ParameterProperties {
-    ParameterProperties::from(vec![("frequency", "ω"),("offset", "σ"), ("phi", "φ")])
+    ParameterProperties::from(&[("frequency", "ω"),("offset", "σ"), ("phi", "φ")][..])
 }
 
 #[pyfunction]
 fn group_properties() -> ParameterProperties {
-    ParameterProperties::from(vec![("frequency", "System parameters"), ("offset", "System parameters"), ("r", "System parameters"), ("phi", "Initial impact"), ("v", "Initial impact"), ("max_periods", "Control parameters"), ("num_iterations", "Control parameters"), ("num_points", "Control parameters")])
+    ParameterProperties::from(&[("frequency", "System parameters"), ("offset", "System parameters"), ("r", "System parameters"), ("phi", "Initial impact"), ("v", "Initial impact"), ("max_periods", "Control parameters"), ("num_iterations", "Control parameters"), ("num_points", "Control parameters")][..])
 }
 
 #[pyclass]
@@ -73,17 +71,18 @@ impl From<(&str, &str)> for PropertyPair {
     }
 }
 
+/// Properties in the order in which they should be displayed
 #[pyclass]
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ParameterProperties {
-    properties: HashMap<String, PropertyPair>,
+    properties: Vec<PropertyPair>,
 }
 
 #[pymethods]
 impl ParameterProperties {
     #[new]
     fn new() -> Self {
-        Self::create()
+        Self::default()
     }
 
     fn __len__(&self) -> usize {
@@ -91,39 +90,19 @@ impl ParameterProperties {
     }
 
     fn __getitem__(&self, key: &str) -> PropertyPair {
-        self.properties.get(key).cloned().unwrap_or_default()
+        self.properties.iter().find(|pair| pair.parameter == key).cloned().unwrap_or_default()
     }
 
     fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
-        PyList::new(py, self.properties.values().cloned())?.try_iter()
+        PyList::new(py, self.properties.iter().cloned())?.try_iter()
     }
 }
 
-impl ParameterProperties {
-    pub fn create() -> ParameterProperties
-    {
-        ParameterProperties
-        {
-            properties: HashMap::new(),
+impl From<&[(&str, &str)]> for ParameterProperties {
+    fn from(records: &[(&str, &str)]) -> ParameterProperties {
+        ParameterProperties {
+            properties: records.iter().copied().map(PropertyPair::from).collect(),
         }
-    }
-
-    fn add(&mut self, parameter: &str, property: &str) {
-        self.properties.entry(String::from(parameter)).or_insert(PropertyPair::from((parameter, property)));
-    }
-
-    fn property(&self, parameter: &str) -> PropertyPair {
-        self.properties.get(parameter).cloned().unwrap_or(PropertyPair::from((parameter, "")))
-    }
-}
-
-impl From<Vec<(&str, &str)>> for ParameterProperties {
-    fn from(records: Vec<(&str, &str)>) -> ParameterProperties {
-        let mut properties = ParameterProperties::create();
-
-        records.into_iter().for_each(|(parameter, property)| {properties.add(parameter, property);});
-
-        properties
     }
 }
 
@@ -315,9 +294,9 @@ mod tests {
 
     #[test]
     fn can_access_parameter_properties() {
-        let properties = ParameterProperties::from(vec![("frequency", "ω")]);
-        assert_eq!(properties.property("frequency").property, String::from("ω"));
-        assert_eq!(properties.property("period").property, String::from(""));
+        let properties = ParameterProperties::from(&[("frequency", "ω")][..]);
+        assert_eq!(properties.__getitem__("frequency").property, String::from("ω"));
+        assert_eq!(properties.__getitem__("period").property, String::from(""));
     }
 
     #[test]
