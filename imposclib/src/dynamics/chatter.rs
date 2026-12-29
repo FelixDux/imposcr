@@ -1,7 +1,6 @@
 use super::parameters::Parameters as Parameters;
 use super::model_types::Time as Time;
 use super::model_types::Velocity as Velocity;
-use super::motion::MotionBetweenImpacts as MotionBetweenImpacts;
 use super::impact::Impact as Impact;
 use super::sticking::Sticking as Sticking;
 
@@ -53,9 +52,16 @@ impl ChatterChecker {
 
     fn accumulation_time(&self, impact: Impact) -> Time {
 
-        if self.can_chatter { 
-            return impact.time() - 2.0*impact.velocity() / (1.0-self.parameters.coefficient_of_restitution()) /
-                ((impact.time() * self.parameters.forcing_frequency()).cos() - self.parameters.obstacle_offset());
+        // Close to the obstacle the acceleration towards it is approximately constant, so each flight
+        // lasts 2rv/acceleration and successive flight times form a geometric series with ratio r.
+        if self.can_chatter {
+            let r = self.parameters.coefficient_of_restitution();
+            let acceleration = (impact.time() * self.parameters.forcing_frequency()).cos() - self.parameters.obstacle_offset();
+
+            // Without acceleration towards the obstacle the impacts do not accumulate
+            if acceleration > 0.0 {
+                return impact.time() + 2.0 * r * impact.velocity() / ((1.0 - r) * acceleration);
+            }
         }
 
         impact.time()
@@ -83,5 +89,33 @@ impl ChatterChecker {
 
     pub fn sticking(&self) -> & Sticking {
         &self.sticking
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::impact::ImpactGenerator;
+    use super::super::motion::MotionBetweenImpacts;
+
+    #[test]
+    fn test_accumulation_time_matches_iterated_impacts() {
+        for &(frequency, offset, r) in &[(2.8, 0.0, 0.8), (2.8, -0.3, 0.5), (4.85, -0.1, 0.6)] {
+            let parameters = Parameters::new(frequency, offset, r, 100).unwrap();
+            let motion = MotionBetweenImpacts::new(parameters);
+            let generator = ImpactGenerator::new(parameters.converter());
+
+            let initial = generator.generate(0.02, 0.01);
+            let mut impact = initial;
+
+            while impact.velocity() > 1e-4 {
+                let state = motion.next_impact(impact).last();
+                impact = generator.generate(state.time(), state.velocity());
+            }
+
+            let accumulation_time = ChatterChecker::default(parameters).accumulation_time(initial);
+
+            assert!((accumulation_time - impact.time()).abs() < 1e-3);
+        }
     }
 }
