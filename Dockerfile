@@ -1,18 +1,17 @@
-# Build with the same Python version as the final image: pyo3 0.14 does not compile
-# against Python 3.12 or later, which is what the latest rust images provide
-FROM rust:1.85-bookworm AS rust
+# Keep the Rust version in step with imposclib/rust-toolchain.toml
+FROM rust:1.85.1-bookworm AS rust
 
-FROM python:3.9-bookworm AS builder
+FROM python:3.13-bookworm AS builder
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
-RUN python -m pip install "maturin>=1,<2"
+RUN python -m pip install "maturin>=1.9.4,<2"
 
 WORKDIR /imposclib
 COPY ./imposclib .
-RUN maturin build --interpreter python3.9 --release --strip --out /wheels
+RUN maturin build --interpreter python3.13 --release --strip --out /wheels
 
-FROM python:3.9-slim-bookworm
+FROM python:3.13-slim-bookworm
 
 WORKDIR /imposc
 

@@ -1,31 +1,18 @@
 #![crate_name = "imposclib"]
-// #![feature(result_contains_err)]
-// Using [PyO3](https://pyo3.rs/v0.14.1/), with [maturin](https://crates.io/crates/maturin) for distribution
+// Using [PyO3](https://pyo3.rs/), with [maturin](https://www.maturin.rs/) for distribution
 
 use log::debug;
 
 use pyo3::exceptions::{PyIndexError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::{PyIterProtocol, PyMappingProtocol, PySequenceProtocol};
-use pyo3::types::{PyDict, IntoPyDict};
-
-use std::convert::{From, TryFrom};
+use pyo3::types::{PyIterator, PyList};
 
 use std::collections::HashMap;
-
-mod io {
-    pyo3::import_exception!(io, IndexError);
-    pyo3::import_exception!(io, ValueError);
-}
 
 mod dynamics;
 
 #[pymodule]
-fn imposclib(_py: Python, m: &PyModule) -> PyResult<()> {
-    // PyO3 aware function. All of our Python interfaces could be declared in a separate module.
-    // Note that the `#[pyfn()]` annotation automatically converts the arguments from
-    // Python objects to Rust values, and the Rust return value back into a Python object.
-    // The `_py` argument represents that we're holding the GIL.
+fn imposclib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyo3_log::init();
 
     m.add_class::<PropertyPair>()?;
@@ -68,13 +55,12 @@ pub struct PropertyPair {
 #[pymethods]
 impl PropertyPair {
     #[new]
-    fn new() -> PyResult<Self>
-    {
-        Ok(PropertyPair
-        {
-            parameter: String::new(),
-            property: String::new(),
-        })
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
+        PyList::new(py, [("Parameter", &self.parameter), ("Property", &self.property)])?.try_iter()
     }
 }
 
@@ -87,45 +73,6 @@ impl From<(&str, &str)> for PropertyPair {
     }
 }
 
-#[pyproto]
-impl PyIterProtocol for PropertyPair {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<PyObject> {
-        let pair = &*slf;
-        let gil = Python::acquire_gil();
-        let py = gil.python();
-        let vals = vec![(String::from("Parameter"), pair.parameter.clone()), (String::from("Property"), pair.property.clone())];
-        let iter = IntoPy::into_py(
-            Py::new(py, PyPropertyPairIter::new(vals))?,
-            py,
-        );
-
-        Ok(iter)
-    }
-}
-
-#[pyclass(name = "PropertyPairIter")]
-pub struct PyPropertyPairIter {
-    v: std::vec::IntoIter<(String, String)>,
-}
-
-impl PyPropertyPairIter {
-    pub fn new(v: Vec<(String, String)>) -> Self {
-        PyPropertyPairIter { v: v.into_iter() }
-    }
-}
-
-#[pyproto]
-impl PyIterProtocol for PyPropertyPairIter {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<Py<PyPropertyPairIter>> {
-        Ok(slf.into())
-    }
-
-    fn __next__(mut slf: PyRefMut<Self>) -> PyResult<Option<(String, String)>> {
-        let slf = &mut *slf;
-        Ok(slf.v.next())
-    }
-}
-
 #[pyclass]
 #[derive(Debug)]
 pub struct ParameterProperties {
@@ -135,63 +82,20 @@ pub struct ParameterProperties {
 #[pymethods]
 impl ParameterProperties {
     #[new]
-    fn new() -> PyResult<Self>
-    {
-        Ok(ParameterProperties
-        {
-            properties: HashMap::new(),
-        })
-    }
-}
-
-#[pyproto]
-impl PyMappingProtocol for ParameterProperties {
-    fn __len__(&self) -> PyResult<usize> {
-        Ok(self.properties.len())
+    fn new() -> Self {
+        Self::create()
     }
 
-    fn __getitem__(&self, key: String) -> PyResult<PropertyPair> {
-        Ok(self.properties.get(&key).cloned().unwrap_or_default())
-    }
-}
-
-#[pyproto]
-impl PyIterProtocol for ParameterProperties {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<PyObject> {
-        debug!("Calling iterate() on {:?}", slf);
-
-        let props = &*slf;
-        let gil = Python::acquire_gil();
-        let py = gil.python();
-        let iter = IntoPy::into_py(
-            Py::new(py, PyParameterPropertiesIter::new(props.properties.iter().map(|(_, v)| v.to_owned()).collect()))?,
-            py,
-        );
-
-        Ok(iter)
-    }
-}
-
-#[pyclass(name = "ParameterPropertiesIter")]
-pub struct PyParameterPropertiesIter {
-    v: std::vec::IntoIter<PropertyPair>,
-}
-
-impl PyParameterPropertiesIter {
-    pub fn new(v: Vec<PropertyPair>) -> Self {
-        PyParameterPropertiesIter { v: v.into_iter() }
-    }
-}
-
-#[pyproto]
-impl PyIterProtocol for PyParameterPropertiesIter {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<Py<PyParameterPropertiesIter>> {
-        Ok(slf.into())
+    fn __len__(&self) -> usize {
+        self.properties.len()
     }
 
-    fn __next__(mut slf: PyRefMut<Self>) -> PyResult<Option<PropertyPair>> {
-        let slf = &mut *slf;
-        Ok(slf.v.next())
+    fn __getitem__(&self, key: &str) -> PropertyPair {
+        self.properties.get(key).cloned().unwrap_or_default()
+    }
+
+    fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
+        PyList::new(py, self.properties.values().cloned())?.try_iter()
     }
 }
 
@@ -252,18 +156,9 @@ impl IterationInputs {
         max_periods: u32,
         phi: f64,
         v: f64,
-        num_iterations: u32) -> PyResult<Self>
+        num_iterations: u32) -> Self
     {
-        Ok(IterationInputs
-        {
-            frequency: frequency,
-            offset: offset,
-            r: r,
-            max_periods: max_periods,
-            phi: phi,
-            v: v,
-            num_iterations: num_iterations
-        })
+        IterationInputs { frequency, offset, r, max_periods, phi, v, num_iterations }
     }
 
     pub fn frequency(&self) -> f64 {
@@ -326,13 +221,12 @@ pub struct PyImpact {
 #[pymethods]
 impl PyImpact {
     #[new]
-    fn new() -> PyResult<Self>
-    {
-        Ok(PyImpact
-        {
-            phase: 0.0,
-            velocity: 0.0,
-        })
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
+        PyList::new(py, [("phase", self.phase), ("velocity", self.velocity)])?.try_iter()
     }
 
 	pub fn phase(&self) -> Phase {
@@ -353,45 +247,6 @@ impl From<SimpleImpact> for PyImpact {
     }
 }
 
-#[pyproto]
-impl PyIterProtocol for PyImpact {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<PyObject> {
-        let impact = &*slf;
-        let gil = Python::acquire_gil();
-        let py = gil.python();
-        let vals = vec![(String::from("phase"), impact.phase), (String::from("velocity"), impact.velocity)];
-        let iter = IntoPy::into_py(
-            Py::new(py, PyPyImpactIter::new(vals))?,
-            py,
-        );
-
-        Ok(iter)
-    }
-}
-
-#[pyclass(name = "PyImpactIter")]
-pub struct PyPyImpactIter {
-    v: std::vec::IntoIter<(String, f64)>,
-}
-
-impl PyPyImpactIter {
-    pub fn new(v: Vec<(String, f64)>) -> Self {
-        PyPyImpactIter { v: v.into_iter() }
-    }
-}
-
-#[pyproto]
-impl PyIterProtocol for PyPyImpactIter {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<Py<PyPyImpactIter>> {
-        Ok(slf.into())
-    }
-
-    fn __next__(mut slf: PyRefMut<Self>) -> PyResult<Option<(String, f64)>> {
-        let slf = &mut *slf;
-        Ok(slf.v.next())
-    }
-}
-
 #[pyclass]
 #[derive(Clone, Default)]
 pub struct IterationOutputs {
@@ -403,15 +258,22 @@ pub struct IterationOutputs {
 #[pymethods]
 impl IterationOutputs {
     #[new]
-    fn new() -> PyResult<Self>
-    {
-        Ok(IterationOutputs
-        {
-            impacts: vec![],
-            long_excursions: false
-        })
+    fn new() -> Self {
+        Self::default()
     }
 
+    fn __len__(&self) -> usize {
+        self.impacts.len()
+    }
+
+    fn __getitem__(&self, idx: isize) -> PyResult<PyImpact> {
+        let from_start = if idx < 0 { idx + self.impacts.len() as isize } else { idx };
+
+        usize::try_from(from_start).ok()
+            .and_then(|idx| self.impacts.get(idx))
+            .map(|&impact| PyImpact::from(impact))
+            .ok_or_else(|| PyIndexError::new_err("Invalid index"))
+    }
 }
 
 impl From<&IterationResult> for IterationOutputs {
@@ -423,48 +285,8 @@ impl From<&IterationResult> for IterationOutputs {
     }
 }
 
-#[pyproto]
-impl PySequenceProtocol for IterationOutputs {
-    fn __len__(&self) -> PyResult<usize> {
-        Ok(self.impacts.len())
-    }
-
-    fn __getitem__(&self, idx: isize) -> PyResult<PyImpact> {
-        // Python has already added the length to a negative index, so one which is
-        // still negative is out of range
-        usize::try_from(idx).ok()
-            .and_then(|idx| self.impacts.get(idx))
-            .map(|&impact| PyImpact::from(impact))
-            .ok_or_else(|| PyIndexError::new_err("Invalid index"))
-    }
-}
-
-#[pyclass(name = "IterationOutputsIter")]
-pub struct PyIterationOutputsIter {
-    v: std::vec::IntoIter<PyImpact>,
-}
-
-impl PyIterationOutputsIter {
-    pub fn new(v: Vec<PyImpact>) -> Self {
-        PyIterationOutputsIter { v: v.into_iter() }
-    }
-}
-
-#[pyproto]
-impl PyIterProtocol for PyIterationOutputsIter {
-    fn __iter__(slf: PyRefMut<Self>) -> PyResult<Py<PyIterationOutputsIter>> {
-        Ok(slf.into())
-    }
-
-    fn __next__(mut slf: PyRefMut<Self>) -> PyResult<Option<PyImpact>> {
-        let slf = &mut *slf;
-        Ok(slf.v.next())
-    }
-}
-
-
 #[pyfunction]
-fn iterate(inputs: IterationInputs) -> PyResult<IterationOutputs> {
+fn iterate(inputs: &IterationInputs) -> PyResult<IterationOutputs> {
     let result = inputs.iterate().map_err(parameter_errors_to_py)?;
 
     Ok(IterationOutputs::from(&result))
@@ -477,7 +299,7 @@ fn parameter_errors_to_py(errors: Vec<ParameterError>) -> PyErr {
 }
 
 #[pyfunction]
-fn validate(inputs: IterationInputs) -> IterationInputs {
+fn validate(inputs: Py<IterationInputs>) -> Py<IterationInputs> {
     inputs
 }
 

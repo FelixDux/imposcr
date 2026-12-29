@@ -27,7 +27,7 @@ Various other interesting plots will come later, time permitting, including:
 Plan is as follows:
 
 - Business logic in Rust
-- Wrap the Rust in Python using FFI, using [PyO3](https://pyo3.rs/v0.14.1/), with [maturin](https://crates.io/crates/maturin) for distribution.
+- Wrap the Rust in Python using FFI, using [PyO3](https://pyo3.rs/), with [maturin](https://crates.io/crates/maturin) for distribution.
 - Use [FastAPI](https://fastapi.tiangolo.com) to provide a Web API (use [pipenv](https://pipenv.kennethreitz.org/en/latest/) instead of venv?)
 - Serve an SPA (borrowed from imposcg) from /static endpoint and redirect the root to this
 - just serve up data from rust and plot either in Python or in the SPA in js

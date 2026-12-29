@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .PHONY: refresh venv pyenv
 
-PY?=python3.9
+PY?=python3.13
 MARKER=.initialized-with-Makefile.venv
 IMPOSCDIR=$(realpath ./imposc)
 VENVDIR?=$(IMPOSCDIR)/.venv
