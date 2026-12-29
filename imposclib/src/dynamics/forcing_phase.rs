@@ -1,23 +1,23 @@
-use std::f64::consts::PI;
 use super::model_types::{Frequency, ParameterError, Phase, Time};
+use std::f64::consts::PI;
 
 /// For a given forcing period, converts between simulation time, normalised forcing phase and
 /// number of periods into a simulation.
 #[derive(Debug, Copy, Clone)]
 pub struct PhaseConverter {
     /// The forcing period for the system, which must be strictly positive.
-    period: Time
+    period: Time,
 }
 
 impl PhaseConverter {
     /// Returns a phase converter for a specified forcing frequency
-    /// 
+    ///
     /// # Arguments
-    /// 
+    ///
     /// * `frequency` - A strictly positive forcing frequency
-    /// 
+    ///
     /// # Examples
-    /// 
+    ///
     /// ```
     /// let converter = PhaseConverter(3.87).unwrap();
     /// ```
@@ -25,9 +25,11 @@ impl PhaseConverter {
         if frequency == 0.0 {
             Err(ParameterError::ZeroForcingFrequency)
         } else if frequency < 0.0 {
-            Err(ParameterError::NegativeForcingFrequency{frequency})
+            Err(ParameterError::NegativeForcingFrequency { frequency })
         } else {
-            Ok(PhaseConverter{ period: PI * 2.0f64/ frequency})
+            Ok(PhaseConverter {
+                period: PI * 2.0f64 / frequency,
+            })
         }
     }
 
@@ -51,15 +53,14 @@ impl PhaseConverter {
         start_time + self.time_into_cycle(phase_change)
     }
 
-    pub fn difference_in_periods (&self, start_time: Time, end_time: Time) -> i32 {
-        ((end_time - start_time).abs()/self.period).floor() as i32
+    pub fn difference_in_periods(&self, start_time: Time, end_time: Time) -> i32 {
+        ((end_time - start_time).abs() / self.period).floor() as i32
     }
 
     pub fn period(&self) -> Time {
         self.period
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -68,13 +69,19 @@ mod tests {
 
     #[test]
     fn zero_frequency_returns_error() {
-        assert_eq!(PhaseConverter::new(0.0).unwrap_err(), ParameterError::ZeroForcingFrequency);
+        assert_eq!(
+            PhaseConverter::new(0.0).unwrap_err(),
+            ParameterError::ZeroForcingFrequency
+        );
     }
 
     #[test]
     fn negative_frequency_returns_error() {
         let frequency = -1.0;
-        assert_eq!(PhaseConverter::new(frequency).unwrap_err(), ParameterError::NegativeForcingFrequency{frequency});
+        assert_eq!(
+            PhaseConverter::new(frequency).unwrap_err(),
+            ParameterError::NegativeForcingFrequency { frequency }
+        );
     }
 
     #[test]
@@ -94,40 +101,40 @@ mod tests {
         let phase = 0.80;
         let period = 1.25;
         let expected = 1.0;
-        let f = 2.0*PI/period;
-    
+        let f = 2.0 * PI / period;
+
         assert_eq!(PhaseConverter::new(f)?.time_into_cycle(phase), expected);
-    
+
         Ok(())
     }
 
     fn wrap_test<F>(inner_test: F) -> Result<(), ParameterError>
-    where F: Fn(i32, f64) -> Result<(), ParameterError> {
-    
+    where
+        F: Fn(i32, f64) -> Result<(), ParameterError>,
+    {
         let ints = vec![1, 2, 4, 5, 16];
         let frequencies: Vec<f64> = vec![4.89, 2.76];
 
         let mut result = Ok(());
 
-        for f in &frequencies {    
+        for f in &frequencies {
             for i in &ints {
                 result = inner_test(*i, *f);
             }
         }
-        
+
         result
     }
-        
+
     #[test]
     fn test_shift_time_in_periods() -> Result<(), ParameterError> {
-
         let inner_test = |i: i32, frequency: f64| -> Result<(), ParameterError> {
             let start_time = 0.02;
-            
+
             const TOL: f64 = 1e-6;
 
             let conv = PhaseConverter::new(frequency)?;
-            let time_shift = (i as f64)*conv.period;
+            let time_shift = (i as f64) * conv.period;
 
             let shifted_time = time_shift + start_time;
 
@@ -143,14 +150,14 @@ mod tests {
 
         wrap_test(inner_test)
     }
-    
+
     #[test]
     fn test_forward_to_phase() -> Result<(), ParameterError> {
         let inner_test = |i: i32, frequency: f64| -> Result<(), ParameterError> {
             let phase = 0.6;
             let small_time = 0.2;
             let big_time = 0.8;
-            
+
             const TOL: f64 = 1e-6;
 
             let conv = PhaseConverter::new(frequency)?;
@@ -171,5 +178,5 @@ mod tests {
         };
 
         wrap_test(inner_test)
-    }    
+    }
 }

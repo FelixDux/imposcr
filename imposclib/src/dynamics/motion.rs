@@ -9,10 +9,10 @@ use super::sticking::Sticking;
 
 #[derive(Debug, Copy, Clone)]
 pub struct StateOfMotion {
-	// 	State and phase variables for the motion between impacts
-	time: Time,
-	displacement: Distance,
-	velocity: Velocity
+    // 	State and phase variables for the motion between impacts
+    time: Time,
+    displacement: Distance,
+    velocity: Velocity,
 }
 
 impl StateOfMotion {
@@ -29,7 +29,14 @@ impl StateOfMotion {
     }
 
     pub fn constrain(&self, offset: Distance) -> StateOfMotion {
-        StateOfMotion{displacement: if offset < self.displacement {offset} else{self.displacement}, ..*self}
+        StateOfMotion {
+            displacement: if offset < self.displacement {
+                offset
+            } else {
+                self.displacement
+            },
+            ..*self
+        }
     }
 }
 
@@ -37,12 +44,20 @@ impl StateOfMotion {
 pub struct LongExcursionChecker {
     period: Time,
     from_time: Time,
-    maximum_periods: u32
+    maximum_periods: u32,
 }
 
 impl LongExcursionChecker {
-    fn new(maximum_periods: u32, converter: PhaseConverter, from_time: Time) -> LongExcursionChecker {
-        LongExcursionChecker{period: converter.period(), from_time, maximum_periods}
+    fn new(
+        maximum_periods: u32,
+        converter: PhaseConverter,
+        from_time: Time,
+    ) -> LongExcursionChecker {
+        LongExcursionChecker {
+            period: converter.period(),
+            from_time,
+            maximum_periods,
+        }
     }
 
     pub fn check(&self, time: Time) -> bool {
@@ -51,27 +66,36 @@ impl LongExcursionChecker {
 }
 
 #[derive(Debug)]
-pub struct MotionAtTime {	
-	// Coefficients for time evolution of the system from one impact to the next 
-	parameters: Parameters,
-	impact_time: Time,
-	cos_coefficient: Coefficient,
-	sin_coefficient: Coefficient,
-	long_excursion_checker: LongExcursionChecker
+pub struct MotionAtTime {
+    // Coefficients for time evolution of the system from one impact to the next
+    parameters: Parameters,
+    impact_time: Time,
+    cos_coefficient: Coefficient,
+    sin_coefficient: Coefficient,
+    long_excursion_checker: LongExcursionChecker,
 }
 
 impl MotionAtTime {
     fn new(parameters: Parameters, impact: Impact) -> MotionAtTime {
-        let cos_coefficient = parameters.obstacle_offset() - parameters.gamma() * (parameters.forcing_frequency()*impact.time()).cos();
-        
-        let sin_coefficient = -(parameters.coefficient_of_restitution() * impact.velocity()) + parameters.forcing_frequency() * parameters.gamma() * (parameters.forcing_frequency()*impact.time()).sin();
+        let cos_coefficient = parameters.obstacle_offset()
+            - parameters.gamma() * (parameters.forcing_frequency() * impact.time()).cos();
 
-        MotionAtTime{
-            parameters, 
-            impact_time: impact.time(), 
-            cos_coefficient, 
-            sin_coefficient, 
-            long_excursion_checker: LongExcursionChecker::new(parameters.maximum_periods(), parameters.converter(), impact.time())}
+        let sin_coefficient = -(parameters.coefficient_of_restitution() * impact.velocity())
+            + parameters.forcing_frequency()
+                * parameters.gamma()
+                * (parameters.forcing_frequency() * impact.time()).sin();
+
+        MotionAtTime {
+            parameters,
+            impact_time: impact.time(),
+            cos_coefficient,
+            sin_coefficient,
+            long_excursion_checker: LongExcursionChecker::new(
+                parameters.maximum_periods(),
+                parameters.converter(),
+                impact.time(),
+            ),
+        }
     }
 
     pub fn state(&self, time: Time) -> StateOfMotion {
@@ -80,26 +104,33 @@ impl MotionAtTime {
         let cos_lambda = lambda.cos();
         let sin_lambda = lambda.sin();
 
-        StateOfMotion{time,
-            displacement: self.cos_coefficient * cos_lambda + self.sin_coefficient * sin_lambda + 
-                self.parameters.gamma() * (time * self.parameters.forcing_frequency()).cos(),
-            velocity: self.sin_coefficient * cos_lambda - self.cos_coefficient * sin_lambda - 
-                self.parameters.forcing_frequency() * self.parameters.gamma() * (time * self.parameters.forcing_frequency()).sin() }
+        StateOfMotion {
+            time,
+            displacement: self.cos_coefficient * cos_lambda
+                + self.sin_coefficient * sin_lambda
+                + self.parameters.gamma() * (time * self.parameters.forcing_frequency()).cos(),
+            velocity: self.sin_coefficient * cos_lambda
+                - self.cos_coefficient * sin_lambda
+                - self.parameters.forcing_frequency()
+                    * self.parameters.gamma()
+                    * (time * self.parameters.forcing_frequency()).sin(),
+        }
     }
 
     pub fn constrained_state(&self, time: Time) -> StateOfMotion {
-        self.state(time).constrain(self.parameters.obstacle_offset())
+        self.state(time)
+            .constrain(self.parameters.obstacle_offset())
     }
 }
 
 #[derive(Debug, Copy, Clone)]
 pub struct MotionGenerator {
-    parameters: Parameters
+    parameters: Parameters,
 }
 
 impl MotionGenerator {
     fn new(parameters: Parameters) -> MotionGenerator {
-        MotionGenerator{parameters}
+        MotionGenerator { parameters }
     }
 
     pub fn generate(&self, impact: Impact) -> MotionAtTime {
@@ -113,17 +144,23 @@ impl MotionGenerator {
 
 #[derive(Debug, Copy, Clone)]
 pub struct SearchParameters {
-	initial_step_size: Time,
-	minimum_step_size: Time
+    initial_step_size: Time,
+    minimum_step_size: Time,
 }
 
 impl SearchParameters {
     fn new(initial_step_size: Time, minimum_step_size: Time) -> SearchParameters {
-        SearchParameters{initial_step_size, minimum_step_size}
+        SearchParameters {
+            initial_step_size,
+            minimum_step_size,
+        }
     }
 
     pub fn default() -> SearchParameters {
-        SearchParameters{initial_step_size: 0.1, minimum_step_size: 0.000001}
+        SearchParameters {
+            initial_step_size: 0.1,
+            minimum_step_size: 0.000001,
+        }
     }
 }
 
@@ -132,22 +169,24 @@ pub struct MotionBetweenImpacts {
     //
     // Generates a trajectory from one impact to the next
     //
-	motion_generator: MotionGenerator,
+    motion_generator: MotionGenerator,
     impact_generator: ImpactGenerator,
-	sticking: Sticking,
-	search: SearchParameters,
-	offset: Distance
+    sticking: Sticking,
+    search: SearchParameters,
+    offset: Distance,
 }
 
 impl MotionBetweenImpacts {
-
     pub fn new(parameters: Parameters) -> MotionBetweenImpacts {
         let sticking = Sticking::new(parameters);
 
-        MotionBetweenImpacts{motion_generator: MotionGenerator::new(parameters), 
+        MotionBetweenImpacts {
+            motion_generator: MotionGenerator::new(parameters),
             impact_generator: ImpactGenerator::new(parameters.converter()),
-            sticking, search: SearchParameters::default(), 
-            offset: parameters.obstacle_offset()}
+            sticking,
+            search: SearchParameters::default(),
+            offset: parameters.obstacle_offset(),
+        }
     }
 
     pub fn motion(&self, impact: Impact) -> MotionAtTime {
@@ -155,14 +194,14 @@ impl MotionBetweenImpacts {
     }
 
     pub fn next_impact(&self, impact: Impact) -> NextImpactResult {
-
         let mut result = NextImpactResult::new(self, impact);
 
         // NextImpactResult accounts for sticking in the initial impact
         let initial_state = result.last();
 
         let motion_model = self.motion_generator.generate(
-            self.impact_generator.generate(initial_state.time, initial_state.velocity)
+            self.impact_generator
+                .generate(initial_state.time, initial_state.velocity),
         );
 
         // March forward until the obstacle is crossed, so that the next impact lies between
@@ -206,7 +245,10 @@ impl MotionBetweenImpacts {
         let last_state = result.last();
 
         if last_state.velocity < 0.0 {
-            result.grow(StateOfMotion{velocity: 0.0, ..last_state});
+            result.grow(StateOfMotion {
+                velocity: 0.0,
+                ..last_state
+            });
         }
 
         result.found_impact = true;
@@ -224,27 +266,34 @@ impl MotionBetweenImpacts {
 }
 
 pub struct NextImpactResult {
-	motion: Vec<StateOfMotion>,
-	found_impact: bool
+    motion: Vec<StateOfMotion>,
+    found_impact: bool,
 }
 
 impl NextImpactResult {
     fn new(motion: &MotionBetweenImpacts, impact: Impact) -> NextImpactResult {
-
         let mut trajectory: Vec<StateOfMotion> = vec![];
-        
-        trajectory.push(StateOfMotion {time: impact.time(), displacement: motion.offset, velocity: impact.velocity()});
-        
+
+        trajectory.push(StateOfMotion {
+            time: impact.time(),
+            displacement: motion.offset,
+            velocity: impact.velocity(),
+        });
+
         let release_impact = motion.sticking.check_impact(impact);
-        
+
         if release_impact.new_impact() {
-            trajectory.push(StateOfMotion{
-                time: release_impact.impact().time(), 
-                displacement: motion.offset, 
-                velocity: release_impact.impact().velocity()})
+            trajectory.push(StateOfMotion {
+                time: release_impact.impact().time(),
+                displacement: motion.offset,
+                velocity: release_impact.impact().velocity(),
+            })
         }
 
-        NextImpactResult{motion: trajectory, found_impact: false}
+        NextImpactResult {
+            motion: trajectory,
+            found_impact: false,
+        }
     }
 
     pub fn grow(&mut self, state: StateOfMotion) {
@@ -262,8 +311,8 @@ impl NextImpactResult {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::impact::ImpactGenerator;
+    use super::*;
 
     #[test]
     fn test_motion_at_time() {
@@ -273,7 +322,7 @@ mod tests {
 
         let impact_generator = ImpactGenerator::new(parameters.converter());
 
-        let motion = motion_generator.generate(impact_generator.generate(0.0,1.0));
+        let motion = motion_generator.generate(impact_generator.generate(0.0, 1.0));
 
         let state = motion.state(0.0);
 

@@ -18,7 +18,7 @@ fn imposclib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyImpact>()?;
     m.add_class::<IterationInputs>()?;
     m.add_class::<IterationOutputs>()?;
-    
+
     m.add_function(wrap_pyfunction!(app_info, m)?)?;
     m.add_function(wrap_pyfunction!(symbol_properties, m)?)?;
     m.add_function(wrap_pyfunction!(group_properties, m)?)?;
@@ -30,17 +30,34 @@ fn imposclib(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[pyfunction]
 fn app_info() -> ParameterProperties {
-    ParameterProperties::from(&[("title", "Impact Oscillator"),("version", env!("CARGO_PKG_VERSION")), ("description", env!("CARGO_PKG_DESCRIPTION"))][..])
+    ParameterProperties::from(
+        &[
+            ("title", "Impact Oscillator"),
+            ("version", env!("CARGO_PKG_VERSION")),
+            ("description", env!("CARGO_PKG_DESCRIPTION")),
+        ][..],
+    )
 }
 
 #[pyfunction]
 fn symbol_properties() -> ParameterProperties {
-    ParameterProperties::from(&[("frequency", "ω"),("offset", "σ"), ("phi", "φ")][..])
+    ParameterProperties::from(&[("frequency", "ω"), ("offset", "σ"), ("phi", "φ")][..])
 }
 
 #[pyfunction]
 fn group_properties() -> ParameterProperties {
-    ParameterProperties::from(&[("frequency", "System parameters"), ("offset", "System parameters"), ("r", "System parameters"), ("phi", "Initial impact"), ("v", "Initial impact"), ("max_periods", "Control parameters"), ("num_iterations", "Control parameters"), ("num_points", "Control parameters")][..])
+    ParameterProperties::from(
+        &[
+            ("frequency", "System parameters"),
+            ("offset", "System parameters"),
+            ("r", "System parameters"),
+            ("phi", "Initial impact"),
+            ("v", "Initial impact"),
+            ("max_periods", "Control parameters"),
+            ("num_iterations", "Control parameters"),
+            ("num_points", "Control parameters"),
+        ][..],
+    )
 }
 
 #[pyclass]
@@ -58,7 +75,11 @@ impl PropertyPair {
     }
 
     fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
-        PyList::new(py, [("Parameter", &self.parameter), ("Property", &self.property)])?.try_iter()
+        PyList::new(
+            py,
+            [("Parameter", &self.parameter), ("Property", &self.property)],
+        )?
+        .try_iter()
     }
 }
 
@@ -90,7 +111,11 @@ impl ParameterProperties {
     }
 
     fn __getitem__(&self, key: &str) -> PropertyPair {
-        self.properties.iter().find(|pair| pair.parameter == key).cloned().unwrap_or_default()
+        self.properties
+            .iter()
+            .find(|pair| pair.parameter == key)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
@@ -120,21 +145,30 @@ pub struct IterationInputs {
     max_periods: u32,
     phi: f64,
     v: f64,
-    num_iterations: u32
+    num_iterations: u32,
 }
 
 #[pymethods]
 impl IterationInputs {
     #[new]
-    fn new(frequency: f64,
+    fn new(
+        frequency: f64,
         offset: f64,
         r: f64,
         max_periods: u32,
         phi: f64,
         v: f64,
-        num_iterations: u32) -> Self
-    {
-        IterationInputs { frequency, offset, r, max_periods, phi, v, num_iterations }
+        num_iterations: u32,
+    ) -> Self {
+        IterationInputs {
+            frequency,
+            offset,
+            r,
+            max_periods,
+            phi,
+            v,
+            num_iterations,
+        }
     }
 
     pub fn frequency(&self) -> f64 {
@@ -175,13 +209,15 @@ impl IterationInputs {
         match self.get_parameters() {
             Err(errors) => Err(errors),
 
-            Ok(params) => Ok(ImpactMap::new(params))
+            Ok(params) => Ok(ImpactMap::new(params)),
         }
     }
 
-    pub fn iterate(&self)-> Result<IterationResult, Vec<ParameterError>> {
+    pub fn iterate(&self) -> Result<IterationResult, Vec<ParameterError>> {
         debug!("Calling iterate() on {:?}", self);
-        let result = self.mapper()?.iterate_from_point(self.phi, self.v, self.num_iterations);
+        let result = self
+            .mapper()?
+            .iterate_from_point(self.phi, self.v, self.num_iterations);
 
         Ok(result)
     }
@@ -190,8 +226,8 @@ impl IterationInputs {
 #[pyclass]
 #[derive(Clone, Default)]
 pub struct PyImpact {
-	phase: Phase,
-	velocity: Velocity
+    phase: Phase,
+    velocity: Velocity,
 }
 
 #[pymethods]
@@ -205,13 +241,13 @@ impl PyImpact {
         PyList::new(py, [("phase", self.phase), ("velocity", self.velocity)])?.try_iter()
     }
 
-	pub fn phase(&self) -> Phase {
-		self.phase
-	}
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
 
-	pub fn velocity(&self) -> Velocity {
-		self.velocity
-	}
+    pub fn velocity(&self) -> Velocity {
+        self.velocity
+    }
 }
 
 impl From<SimpleImpact> for PyImpact {
@@ -226,9 +262,9 @@ impl From<SimpleImpact> for PyImpact {
 #[pyclass]
 #[derive(Clone, Default)]
 pub struct IterationOutputs {
-	impacts: Vec<SimpleImpact>,
+    impacts: Vec<SimpleImpact>,
 
-	long_excursions: bool
+    long_excursions: bool,
 }
 
 #[pymethods]
@@ -243,9 +279,14 @@ impl IterationOutputs {
     }
 
     fn __getitem__(&self, idx: isize) -> PyResult<PyImpact> {
-        let from_start = if idx < 0 { idx + self.impacts.len() as isize } else { idx };
+        let from_start = if idx < 0 {
+            idx + self.impacts.len() as isize
+        } else {
+            idx
+        };
 
-        usize::try_from(from_start).ok()
+        usize::try_from(from_start)
+            .ok()
             .and_then(|idx| self.impacts.get(idx))
             .map(|&impact| PyImpact::from(impact))
             .ok_or_else(|| PyIndexError::new_err("Invalid index"))
@@ -262,7 +303,11 @@ impl From<&IterationResult> for IterationOutputs {
     fn from(result: &IterationResult) -> IterationOutputs {
         IterationOutputs {
             long_excursions: result.has_long_excursions(),
-            impacts: result.trajectory().iter().map(|&impact| impact.get_simple_impact()).collect()
+            impacts: result
+                .trajectory()
+                .iter()
+                .map(|&impact| impact.get_simple_impact())
+                .collect(),
         }
     }
 }
@@ -270,8 +315,12 @@ impl From<&IterationResult> for IterationOutputs {
 #[pyfunction]
 fn iterate(py: Python<'_>, inputs: &IterationInputs) -> PyResult<IterationOutputs> {
     // The calculation does not use any Python objects, so let other Python threads run
-    py.detach(|| inputs.iterate().map(|result| IterationOutputs::from(&result)))
-        .map_err(parameter_errors_to_py)
+    py.detach(|| {
+        inputs
+            .iterate()
+            .map(|result| IterationOutputs::from(&result))
+    })
+    .map_err(parameter_errors_to_py)
 }
 
 fn parameter_errors_to_py(errors: Vec<ParameterError>) -> PyErr {
@@ -292,26 +341,29 @@ mod tests {
     #[test]
     fn can_access_parameter_properties() {
         let properties = ParameterProperties::from(&[("frequency", "ω")][..]);
-        assert_eq!(properties.__getitem__("frequency").property, String::from("ω"));
+        assert_eq!(
+            properties.__getitem__("frequency").property,
+            String::from("ω")
+        );
         assert_eq!(properties.__getitem__("period").property, String::from(""));
     }
 
     #[test]
     fn can_run_to_completion() {
-        let inputs = IterationInputs{
+        let inputs = IterationInputs {
             frequency: 4.85,
             offset: -0.1,
             r: 0.8,
             max_periods: 100,
             phi: 0.0,
             v: 0.0,
-            num_iterations: 1000
+            num_iterations: 1000,
         };
-        
+
         let result = IterationOutputs::from(&inputs.iterate().unwrap());
 
         let n = u32::try_from(result.impacts.len()).unwrap();
 
-        assert_eq!(inputs.num_iterations+1, n);
+        assert_eq!(inputs.num_iterations + 1, n);
     }
 }
