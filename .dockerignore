@@ -1,2 +1,4 @@
 imposclib/target
 imposclib/imposclib
+imposc/.venv
+**/__pycache__

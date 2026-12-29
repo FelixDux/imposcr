@@ -1,38 +1,29 @@
-# Use latest because maturin requires a nightly build
-FROM rust:latest as planner
+# Build with the same Python version as the final image: pyo3 0.14 does not compile
+# against Python 3.12 or later, which is what the latest rust images provide
+FROM rust:1.85-bookworm AS rust
+
+FROM python:3.9-bookworm AS builder
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
+RUN python -m pip install "maturin>=1,<2"
 
 WORKDIR /imposclib
-RUN cargo install cargo-chef 
 COPY ./imposclib .
-RUN cargo chef prepare  --recipe-path recipe.json
+RUN maturin build --interpreter python3.9 --release --strip --out /wheels
 
-FROM rust:latest as cacher
-WORKDIR /imposclib
-RUN cargo install cargo-chef
-COPY --from=planner /imposclib/recipe.json recipe.json
-RUN cargo chef cook --release --recipe-path recipe.json
-
-FROM konstin2/maturin as maturin
-WORKDIR /io
-
-COPY ./imposclib .
-
-# Copy over the cached dependencies
-COPY --from=cacher /imposclib/target target
-COPY --from=cacher /usr/local/cargo /usr/local/cargo
-
-RUN /usr/bin/maturin build --interpreter python3.9 --release --strip
-
-FROM python:3.9-slim-buster
-COPY --from=maturin /io/target/wheels /imposclib
+FROM python:3.9-slim-bookworm
 
 WORKDIR /imposc
 
-COPY ./imposc .
-
+# Install the requirements first, so that they are cached when only the code changes
+COPY ./imposc/requirements*.txt ./
 RUN python -m pip install -r requirements.txt
 
-RUN ls /imposclib/* |xargs python -m pip install 
+COPY --from=builder /wheels /wheels
+RUN python -m pip install /wheels/*.whl
+
+COPY ./imposc .
 
 ENV PYTHONPATH="/imposc"
 
