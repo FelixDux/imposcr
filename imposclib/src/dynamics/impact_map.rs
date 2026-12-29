@@ -161,4 +161,31 @@ mod tests {
 
     //     assert!(impact_result.found_impact);
     // }
+
+    #[test]
+    fn test_impacts_are_in_order_with_non_negative_velocity() {
+        for i in 0..20 {
+            for j in 0..10 {
+                for k in 0..5 {
+                    let frequency = 1.5 + 0.2 * i as f64;
+                    let offset = -0.5 + 0.1 * j as f64;
+                    let r = 0.3 + 0.1 * k as f64;
+
+                    let parameters = Parameters::new(frequency, offset, r, 100).unwrap();
+                    let result = ImpactMap::new(parameters).iterate_from_point(0.3, 0.4, 150);
+
+                    for pair in result.trajectory().windows(2) {
+                        assert!(pair[1].time() >= pair[0].time(),
+                            "frequency={} offset={} r={}: {:?} -> {:?}", frequency, offset, r, pair[0], pair[1]);
+                    }
+
+                    // A long excursion ends in mid-flight, where the velocity can have either sign
+                    if !result.has_long_excursions() {
+                        assert!(result.trajectory().iter().all(|impact| impact.velocity() >= 0.0),
+                            "negative velocity for frequency={} offset={} r={}", frequency, offset, r);
+                    }
+                }
+            }
+        }
+    }
 }

@@ -57,7 +57,7 @@ clean: clean-venv clean-cargo clean-out clean-img
 develop: $(DEVELOPDIR)/$(MARKER) $(TARGET)
 
 $(DEVELOPDIR)/$(MARKER): $(REQUIREMENTS_DEV).out
-	source $(VENV)/activate && cd imposclib && maturin develop
+	source $(VENV)/activate && cd imposclib && maturin develop --release
 
 .PHONY: npm-install
 npm-install:
@@ -67,7 +67,7 @@ npm-install:
 cargo-test:
 	cd imposclib && RUST_LOG=debug cargo test
 
-pytest: develop $(REQUIREMENTS).out
+pytest: develop $(REQUIREMENTS_DEV).out
 	$(VENV)/python -m pip install pytest pytest-cov
 	cd imposc && $(VENV)/python -m pytest
 

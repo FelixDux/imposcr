@@ -1,33 +1,17 @@
-# Use latest because maturin requires a nightly build
-FROM rust:latest as planner
+# Build with the same Python version as the final image: pyo3 0.14 does not compile
+# against Python 3.12 or later, which is what the latest rust images provide
+FROM rust:1.85-bookworm AS rust
 
-WORKDIR /imposclib
-# We only pay the installation cost once, 
-# it will be cached from the second build onwards
-# To ensure a reproducible build consider pinning 
-# the cargo-chef version with `--version X.X.X`
-RUN cargo install cargo-chef 
-COPY . .
-RUN cargo chef prepare  --recipe-path recipe.json
+FROM python:3.9-bookworm
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
 
-FROM rust:latest as cacher
-WORKDIR /imposclib
-RUN cargo install cargo-chef
-COPY --from=planner /imposclib/recipe.json recipe.json
-RUN cargo chef cook --release --recipe-path recipe.json
+# Keep build output out of the source directory, which docker-compose mounts from the host
+ENV CARGO_TARGET_DIR=/target
 
-FROM rust:latest as builder
 WORKDIR /imposclib
 COPY . .
-# Copy over the cached dependencies
-COPY --from=cacher /imposclib/target target
-COPY --from=cacher /usr/local/cargo /usr/local/cargo
-# RUN cargo build --release --lib imposclib
-
-# FROM rust as runtime
-# WORKDIR imposclib
-# COPY --from=builder /imposclib/target/release/imposclib /usr/local/bin
-# ENTRYPOINT ["./usr/local/bin/imposclib"]
+RUN cargo test --no-run
 
 CMD [ "cargo", "test" ]
-

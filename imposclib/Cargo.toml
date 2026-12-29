@@ -3,12 +3,11 @@ name = "imposclib"
 version = "0.1.0"
 edition = "2018"
 description = "Analysis and simulation of a simple vibro-impact model developed in Rust, with a Python wrapper - principally as a learning exercise"
-readme = "../README.md"
+readme = "./README.md"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-maturin = "0.11.2"
 log = "0.4"
 pyo3-log = "0.4.0"
 # float_eq = "*"

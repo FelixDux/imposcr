@@ -162,47 +162,59 @@ impl MotionBetweenImpacts {
 
         let mut result = NextImpactResult::new(&self, impact);
 
-        result.found_impact = true;
-
-        let mut step_size = self.search.initial_step_size;
-
         // NextImpactResult accounts for sticking in the initial impact
-        let initial_state = result.motion.last().unwrap();
-
-        let mut current_time = initial_state.time;
+        let initial_state = result.last();
 
         let motion_model = self.motion_generator.generate(
-            self.impact_generator.generate(current_time, initial_state.velocity)
+            self.impact_generator.generate(initial_state.time, initial_state.velocity)
         );
 
-        while step_size.abs() > self.search.minimum_step_size && result.found_impact {
-            current_time += step_size;
+        // March forward until the obstacle is crossed, so that the next impact lies between
+        // `before` (a physical, i.e. non-penetrating, time) and `after`. The search never goes
+        // back past the initial impact, where the motion model has no physical meaning.
+        let mut before = initial_state.time;
+        let mut after = before + self.search.initial_step_size;
 
-            let current_state = motion_model.state(current_time);
+        loop {
+            let state = motion_model.state(after);
 
-            // Update step size - this is the bisection search algorithm
-            if current_state.displacement < self.offset {
-                // only record the state if it is physical
-                // (i.e. non-penetrating)
-                result.grow(current_state);
-
-                if step_size < 0.0 {
-                    step_size *= -0.5;
-                }
-            } else if current_state.displacement > self.offset {
-                if step_size > 0.0 {
-                    step_size *= -0.5;
-                }
-            } else {
-                result.grow(current_state);
-                step_size = 0.0;
+            if state.displacement > self.offset {
+                break;
             }
 
-            if motion_model.long_excursion_checker.check(current_time) {
-                result.found_impact = false;
+            result.grow(state);
+
+            if motion_model.long_excursion_checker.check(after) {
+                return result;
+            }
+
+            before = after;
+            after += self.search.initial_step_size;
+        }
+
+        // Bisect to locate the impact
+        while after - before > self.search.minimum_step_size {
+            let midpoint = 0.5 * (before + after);
+            let state = motion_model.state(midpoint);
+
+            if state.displacement > self.offset {
+                after = midpoint;
+            } else {
+                result.grow(state);
+                before = midpoint;
             }
         }
-        
+
+        // If the flight is too short for the search to resolve, the last state is still rebounding.
+        // An impact cannot have negative velocity, so treat the mass as having come to rest.
+        let last_state = result.last();
+
+        if last_state.velocity < 0.0 {
+            result.grow(StateOfMotion{velocity: 0.0, ..last_state});
+        }
+
+        result.found_impact = true;
+
         result
     }
 
@@ -297,5 +309,25 @@ mod tests {
         let impact_result = motion_generator.next_impact(impact_generator.generate(0.0, 0.0));
 
         assert!(impact_result.found_impact);
+    }
+
+    #[test]
+    fn test_next_impact_after_short_flight_is_not_in_the_past() {
+        // The flight is much shorter than the initial search step
+        let parameters = Parameters::new(2.8, 0.0, 0.8, 100).unwrap();
+        let motion = MotionBetweenImpacts::new(parameters);
+        let impact_generator = ImpactGenerator::new(parameters.converter());
+
+        let time = 0.02;
+        let velocity = 0.01;
+
+        let result = motion.next_impact(impact_generator.generate(time, velocity));
+
+        // For a short flight the acceleration is approximately constant
+        let acceleration = (2.8 * time).cos();
+        let expected = time + 2.0 * 0.8 * velocity / acceleration;
+
+        assert!(result.found_impact());
+        assert!((result.last().time() - expected).abs() < 1e-4);
     }
 }

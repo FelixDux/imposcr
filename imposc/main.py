@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 from starlette.responses import StreamingResponse
 from logging import warning
-from imposclib.imposclib import IterationInputs
+from imposclib.imposclib import IterationInputs, IterationOutputs
 from charts import scatter_plot
 
 app = FastAPI(**(get_app_info())) # TODO: configure info and info endpoint from file
@@ -59,12 +59,19 @@ class IterationQueryData:
             v = self.v,
             num_iterations = self.num_iterations)
         
+def iterate_or_respond_with_error(inputs: IterationInputs) -> IterationOutputs:
+    """ Iterates the impact map, reporting invalid parameters as a client error """
+    try:
+        return iterate_impacts(inputs)
+    except ValueError as error:
+        respond_with_error(status_code=422, detail=str(error))
+
 @app.get("/api/iteration/data")
 async def read_iteration_data(data: IterationQueryData=Depends()):
     if data is None:
         respond_with_error(status_code=400, detail="Form inputs not found")
 
-    result = iterate_impacts(data())
+    result = iterate_or_respond_with_error(data())
 
     if result is None:
         respond_with_error(status_code=404, detail="Parameter info category not found")
@@ -102,7 +109,7 @@ async def read_iteration_plot(data: IterationQueryData=Depends()):
     if data is None:
         respond_with_error(status_code=400, detail="Form inputs not found")
 
-    result = iterate_impacts(data())
+    result = iterate_or_respond_with_error(data())
 
     if result is None:
         respond_with_error(status_code=404, detail="Parameter info category not found")

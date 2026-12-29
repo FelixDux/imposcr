@@ -1,5 +1,5 @@
 import pytest
-from adapters import parameter_info, validate_iter_inputs, IterationInputs
+from adapters import iterate_impacts, parameter_info, validate_iter_inputs, IterationInputs, IterationOutputs
 
 @pytest.mark.parametrize("inputs", [
     {
@@ -53,3 +53,28 @@ def test_parameter_info_valid(category, expected):
 
         for element in properties:
             assert element in expected
+
+def iteration_inputs(**overrides):
+    inputs = {'frequency': 2.8, 'offset': 0.0, 'r': 0.8, 'max_periods': 100,
+        'phi': 0.5, 'v': 0.0, 'num_iterations': 3}
+    return IterationInputs(**{**inputs, **overrides})
+
+def test_iterate_impacts_rejects_invalid_parameters():
+    with pytest.raises(ValueError, match="resonant.*; .*coefficient of restitution"):
+        iterate_impacts(iteration_inputs(frequency=1.0, r=1.2))
+
+def test_iteration_outputs_indexing():
+    outputs = iterate_impacts(iteration_inputs())
+    size = len(outputs)
+
+    assert outputs[-1].phase() == outputs[size - 1].phase()
+    assert outputs[-size].phase() == outputs[0].phase()
+
+    for index in (size, -size - 1, -size - 2):
+        with pytest.raises(IndexError):
+            outputs[index]
+
+@pytest.mark.parametrize('index', [0, -1])
+def test_empty_iteration_outputs_indexing(index):
+    with pytest.raises(IndexError):
+        IterationOutputs()[index]
